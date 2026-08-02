@@ -26,10 +26,13 @@ Read at least:
 
 1. `.ai/README.md` (behavior constraints)
 2. `.ai/rules/architecture.md`
-3. `.ai/rules/coding.md`
-4. Domain files matching the task (`backend.md`, `frontend.md`, `database.md`, `api.md`, `security.md`, …)
+3. `.ai/rules/coding.md` (pass/fail limits)
+4. `.ai/rules/oop.md` (OOP over procedural; SOLID)
+5. `.ai/architecture/patterns.md` when designing non-trivial creation, variation, or integration
+6. Language/framework file(s): `java.md`, `typescript.md`, `cpp.md`, `react.md`, `sql.md` as applicable
+7. Domain files matching the task (`backend.md`, `frontend.md`, `database.md`, `api.md`, `security.md`, `performance.md`, …)
 
-Skim is not enough for the domain file that owns the change.
+Skim is not enough for the language, OOP, and domain files that own the change. Prefer objects and patterns over procedural scripts.
 
 ---
 

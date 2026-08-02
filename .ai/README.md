@@ -10,8 +10,11 @@ This directory is the source of truth for architecture, coding standards, workfl
 
 1. **Before any coding task**, read:
    - `rules/architecture.md`
-   - `rules/coding.md`
-   - The domain rule file that matches the task (`backend.md`, `frontend.md`, `database.md`, `api.md`, `security.md`, etc.)
+   - `rules/coding.md` (language-agnostic pass/fail rules)
+   - `rules/oop.md` (OOP over procedural; SOLID; rich domain)
+   - `architecture/patterns.md` when creation/behavior variation/integration needs a design pattern
+   - The **language/framework** file that matches the stack (`java.md`, `typescript.md`, `cpp.md`, `react.md`, `sql.md`)
+   - The domain rule file that matches the task (`backend.md`, `frontend.md`, `database.md`, `api.md`, `security.md`, `performance.md`, etc.)
    - `workflows/before-coding.md`
 2. **During implementation**, follow `workflows/implementation.md` and the matching checklist under `checklists/`.
 3. **After implementation**, run a self-review using `workflows/code-review.md` and the relevant checklist.
@@ -24,11 +27,27 @@ This directory is the source of truth for architecture, coding standards, workfl
 
 | Path | Purpose |
 |------|---------|
-| `rules/` | Hard engineering rules by domain |
+| `rules/` | Hard engineering rules by domain and language |
+| `architecture/` | Design pattern selection and architecture supplements |
 | `workflows/` | Step-by-step operating procedures for agents |
 | `checklists/` | Pre-merge / pre-release verification lists |
 | `prompts/` | Ready-to-use role prompts for planning, review, security, etc. |
 | `conventions/` | Naming, structure, commits, branching |
+
+### Rules index
+
+| File | Scope |
+|------|--------|
+| `coding.md` | Language-agnostic measurable standards |
+| `oop.md` | OOP, SOLID, encapsulation, anti-anemic domain |
+| `java.md` | Java / Spring Boot |
+| `typescript.md` | TypeScript |
+| `cpp.md` | C++ |
+| `react.md` | React |
+| `sql.md` | SQL / PostgreSQL queries & DDL |
+| `architecture.md`, `backend.md`, `frontend.md`, … | Domain / cross-cutting rules |
+| `performance.md`, `security.md` | Specialized pass/fail domain rules |
+| `../architecture/patterns.md` | When to use Factory, Strategy, Builder, etc. |
 
 ---
 
@@ -51,10 +70,12 @@ This directory is the source of truth for architecture, coding standards, workfl
 
 1. This README
 2. `rules/architecture.md`
-3. `rules/coding.md`
-4. `conventions/folder-structure.md` and `conventions/naming.md`
-5. Domain rules for the current stack
-6. `workflows/before-coding.md` then `workflows/implementation.md`
+3. `rules/coding.md` + `rules/oop.md`
+4. `architecture/patterns.md` (pattern selection)
+5. Language/framework file(s) for the stack
+6. `conventions/folder-structure.md` and `conventions/naming.md`
+7. Domain rules for the current task
+8. `workflows/before-coding.md` then `workflows/implementation.md`
 
 ---
 
@@ -62,9 +83,9 @@ This directory is the source of truth for architecture, coding standards, workfl
 
 Every rule in this knowledge base follows:
 
-- **Actionable statement** — what to do or not do
-- **Why** — the failure mode it prevents
+- **Measurable statement** — a reviewer can mark **PASS** or **FAIL**
+- **Limits** — numbers where applicable (lines, params, depth, counts)
 - **Example** — good vs bad when useful
-- **Checklist item** — verifiable at review time
+- **Self-review gate** — checklist at the end of the file
 
-Vague advice such as “write clean code” is forbidden. If a statement cannot be checked, rewrite it until it can.
+Vague advice such as “write clean code” is forbidden. If a statement cannot be checked pass/fail, rewrite it until it can.

@@ -2,6 +2,11 @@
 
 Hard rules for system structure, module boundaries, and dependency direction. Agents must apply these before introducing new packages, services, or cross-cutting changes.
 
+Also read:
+
+- `oop.md` — OOP / SOLID / rich domain (enforceable)
+- `../architecture/patterns.md` — when to apply design patterns instead of ad hoc procedural logic
+
 ---
 
 ## Dependency Direction (Non-Negotiable)

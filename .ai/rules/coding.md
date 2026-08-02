@@ -1,197 +1,380 @@
 # Coding Standards
 
-Language-agnostic hard rules for production code. Stack-specific rules live in `backend.md` and `frontend.md`. When repo style conflicts with this file, follow the **existing repository convention** and note the conflict in the PR.
+Language-agnostic rules. Every rule is **pass/fail**. Related strict standards:
+
+- `oop.md` — Object-Oriented design (prefer over procedural)
+- `../architecture/patterns.md` — when to use Factory, Strategy, Builder, etc.
+- `java.md` — Spring Boot / Java
+- `typescript.md` — TypeScript
+- `cpp.md` — C++
+- `react.md` — React
+- `sql.md` — SQL
+- `performance.md` — performance
+- `security.md` — security
+
+**OOP default:** Prefer maintainable object-oriented design over procedural implementations. See `oop.md` before writing multi-step business logic as free functions.
+
+When repository conventions conflict with this file, follow the **repository**, document the exception in the PR, and still apply every rule that does not conflict.
+
+**Enforcement:** A reviewer or AI must mark each applicable rule `PASS` or `FAIL`. `FAIL` blocks merge unless a documented exception is present in the PR.
 
 ---
 
-## Size Limits
+## General Principles (Enforceable)
 
-| Unit | Soft limit | Hard limit | Action when exceeded |
-|------|------------|------------|----------------------|
-| Function / method | 40 lines | 80 lines | Extract helpers or split responsibilities |
-| File | 400 lines | 800 lines | Split by concern (not by arbitrary line count alone) |
-| Function parameters | 4 | 6 | Introduce a parameter object / options type |
-| Nesting depth | 3 | 4 | Early return, extract function, or polymorphism |
-| Cognitive branches in one function | — | Prefer ≤5 significant branches | Split |
-
-Empty lines, comments, and closing braces count toward line limits.
-
-**Why:** Oversized units hide bugs and block review. Reviewers cannot hold 200-line functions in working memory.
+| # | Rule | Pass | Fail |
+|---|------|------|------|
+| G1 | Match existing project conventions before introducing a new pattern | New code mirrors neighboring files | Introduces a second pattern for the same concern without ADR/PR justification |
+| G2 | Prefer consistency over personal preference | Same naming/structure as local module | Mixes styles in the same module |
+| G3 | Every added line has a clear purpose tied to the task | Diff only contains required changes | Drive-by rewrites, speculative code, or unused scaffolding |
+| G4 | Readability over cleverness | Straightforward control flow | Dense one-liners, golfed logic, or unnecessary metaprogramming |
+| G5 | Maintainability before micro-performance | No micro-opts without measurement | Unreadable “optimizations” without profile evidence |
 
 ---
 
-## Control Flow
+## Function Length
 
-- Prefer early returns over deep `if/else` nesting.
-- Avoid `else` after `return`/`throw`.
-- Boolean parameters that flip behavior (`createUser(data, true)`) are forbidden; use named options or separate methods (`createUser` / `createUserAndNotify`).
-- Magic numbers must be named constants except `0`, `1`, and obvious indices in tight loops.
-- No fall-through `switch` cases unless explicitly commented and tested.
+| Metric | Target | Hard limit |
+|--------|--------|------------|
+| Function / method body | 10–20 lines | **30 lines** |
+
+- Count every line in the function body including blank lines, comments, and braces.
+- **PASS:** ≤ 30 lines.
+- **FAIL:** > 30 lines without a PR comment titled `EXCEPTION: function-length` stating why split is worse.
+- Split functions that exceed 30 lines unless that exception is documented.
+
+---
+
+## Single Responsibility (Functions)
+
+Each function performs **exactly one** logical operation.
+
+**FAIL** if one function does two or more of: validate input, query DB, send email, mutate unrelated state, publish analytics.
+
+**PASS** when each concern is a separate named function, e.g.:
+
+- `validateInput()`
+- `createUser()`
+- `sendWelcomeEmail()`
+- `publishAnalytics()`
+
+---
+
+## Function Naming
+
+Names must be verb phrases that describe behavior.
+
+| PASS examples | FAIL examples |
+|---------------|---------------|
+| `calculateInvoiceTotal()` | `process()` |
+| `validatePasswordStrength()` | `run()` |
+| `generateAccessToken()` | `doStuff()` |
+| `fetchUserProfile()` | `helper()` |
+| `publishNotification()` | `execute()` / `data()` |
+
+**FAIL:** name is a vague verb (`process`, `handle`, `do`, `run`, `execute`) with no domain object, or a noun alone (`data`, `helper`, `utils`).
+
+---
+
+## Parameters
+
+| Metric | Hard limit |
+|--------|------------|
+| Parameters per function | **4** |
+
+- **PASS:** ≤ 4 parameters.
+- **FAIL:** ≥ 5 scalar/positional parameters.
+- **Required fix:** introduce a DTO / options / config object.
 
 ```text
-// BAD
-function pay(order, flag) {
-  if (flag) { ... } else { ... }
-}
-
-// GOOD
-function payImmediately(order) { ... }
-function schedulePayment(order) { ... }
+FAIL: createUser(name, email, age, address, city, phone)
+PASS: createUser(CreateUserRequest request)
 ```
 
 ---
 
-## Naming
+## Return Values
 
-- Names reveal intent: `isEligibleForRefund`, not `check` or `flag`.
-- Functions are verbs/verb phrases: `calculateTotal`, `fetchOrders`.
-- Booleans start with `is`, `has`, `can`, `should`.
-- Avoid abbreviations except universal ones (`id`, `url`, `http`, `db`).
-- Do not encode types in names (`strName`, `arrUsers`) unless the language requires Hungarian notation (it does not here).
-- See `conventions/naming.md` for full conventions.
+- **PASS:** returns one cohesive result (single value, entity, DTO, or typed Result/Either).
+- **FAIL:** returns multiple unrelated values packed only for convenience (e.g. tuple of `user`, `emailSent`, `metricsFlushOk`) without a named type that represents one concept.
 
 ---
 
-## Error Handling
+## Nesting Depth
 
-- Never swallow exceptions/errors with empty `catch` / ignored promises.
-- Catch only when you can recover, enrich context, translate to a domain error, or log-and-rethrow at a boundary.
-- Wrap low-level errors with typed application errors that preserve `cause`.
-- Fail fast on violated invariants.
-- User-facing errors must not leak stack traces, SQL, or internal paths.
-- Async code: always `await` or explicitly void-with-logging; never leave floating promises.
+| Metric | Hard limit |
+|--------|------------|
+| Control-flow nesting (`if`/`for`/`while`/`switch`) | **3** |
+
+- **PASS:** depth ≤ 3.
+- **FAIL:** depth ≥ 4.
+- Required fix: guard clauses, early returns, or extract function.
+
+---
+
+## Early Returns
+
+- **PASS:** invalid/edge cases return or throw at the top; happy path is de-indented.
+- **FAIL:** “pyramid” nesting where the main logic sits inside 3+ levels of `if`.
 
 ```text
-// BAD
-try { await save(order); } catch (e) {}
+PASS:
+if (!user) return;
+// happy path
 
-// GOOD
-try {
-  await save(order);
-} catch (e) {
-  logger.error("order.save_failed", { orderId: order.id, err: e });
-  throw new OrderPersistenceError("Failed to save order", { cause: e });
+FAIL:
+if (user) {
+  if (user.active) {
+    if (user.hasEmail) {
+      // ...
+    }
+  }
 }
 ```
 
-**Why:** Swallowed errors become production incidents with no signal.
-
 ---
 
-## Null / Optional Handling
+## Boolean Parameters
 
-- Prefer explicit `Optional` / nullable types over sentinel values (`-1`, `""`).
-- Do not return `null` from collections APIs — return empty lists.
-- Validate nullability at system boundaries; keep inner domain free of defensive null checks for impossible states.
-- Avoid deep optional chaining that hides missing data (`a?.b?.c?.d`) without logging or handling the miss.
+- **FAIL:** boolean flag parameter that selects behavior (`generateReport(true)`).
+- **PASS:** separate named functions or an options object with named fields.
 
----
+```text
+FAIL: generateReport(true)
+PASS: generateDetailedReport() / generateSummaryReport()
+```
 
-## Immutability & Side Effects
-
-- Prefer immutable data for values passed across layers.
-- Pure functions for calculations (pricing, eligibility); side effects at the edges.
-- Do not mutate function arguments unless the API is explicitly in-place and documented.
-- Shared mutable state requires synchronization or confinement to a single owner.
+Exception: a boolean that **is** domain data (e.g. `isActive` on an entity) and does not flip control paths inside the callee — still prefer named options when it selects algorithms.
 
 ---
 
 ## Comments
 
-- Comments explain **why**, not what the next line does.
-- Delete comments that restate code.
-- `TODO` / `FIXME` must include owner or ticket ID and are not allowed to ship on critical paths without tracking.
-- Do not comment out dead code — delete it; git retains history.
-- Public APIs of libraries/modules get doc comments with parameters, returns, and errors.
+| Rule | Pass | Fail |
+|------|------|------|
+| Comments explain **why** | Legal, business, or non-obvious constraint documented | Restates the next line |
+| No narrating comments | — | `// increment i` above `i++` |
+
+```text
+FAIL: // increment i
+      i++;
+
+PASS: // Required because invoices are numbered sequentially by law.
+```
+
+---
+
+## Variables
+
+### Naming
+
+| PASS | FAIL |
+|------|------|
+| `customerEmail` | `tmp` |
+| `invoiceTotal` | `data` |
+| `createdAt` | `obj` |
+| `expiresAt` | `x` / `value` / `abc` |
+
+**FAIL:** single-letter names outside loop indices `i/j/k` or mathematical formulas; names `tmp`, `data`, `obj`, `val`, `value`, `item` without domain meaning.
+
+### Scope
+
+- **PASS:** declared at the innermost useful scope, immediately before first use.
+- **FAIL:** declared at file/class top when used only inside one block, or long-lived mutable vars reused for unrelated purposes.
+
+### Immutability
+
+- **PASS:** locals that never reassign are `const` / `final` / equivalent.
+- **FAIL:** mutable binding used when reassignment never occurs.
+
+---
+
+## Classes
+
+### Single Responsibility
+
+- **PASS:** one primary reason to change; PR description does not require two unrelated motivations for the same class.
+- **FAIL:** class owns unrelated domains (e.g. `UserService` also sends invoices and writes analytics schemas).
+
+### Class Size
+
+| Metric | Recommended | Hard limit |
+|--------|-------------|------------|
+| Lines per class/file for a type | 100–300 | **500** |
+
+- **PASS:** ≤ 500 lines.
+- **FAIL:** > 500 lines without `EXCEPTION: class-size` in the PR.
+
+### Public Method Count
+
+| Metric | Hard limit |
+|--------|------------|
+| Public methods per class | **15** |
+
+- **PASS:** ≤ 15 public methods.
+- **FAIL:** ≥ 16 public methods — split by responsibility.
+
+---
+
+## Files
+
+- **PASS:** one file → one primary type/responsibility; filename matches the primary type.
+- **FAIL:** dump files named `Utils`, `Helpers`, `Common`, `Misc`, `SharedStuff` that accumulate unrelated functions.
+- Before adding to an existing util file: **FAIL** if the file already mixes ≥ 3 unrelated domains.
+
+---
+
+## Complexity
+
+| Metric | Hard limit |
+|--------|------------|
+| Cyclomatic complexity per function | **10** |
+
+- **PASS:** ≤ 10.
+- **FAIL:** ≥ 11 — extract branches or replace with polymorphism/strategy.
+- **FAIL:** `switch` / long `if-else` chains with ≥ 6 domain variants when a strategy map or polymorphic type exists as a cleaner fit (document exception if exhaustive codegen switch is required).
+
+---
+
+## Magic Numbers
+
+- **PASS:** numeric literals only for `0`, `1`, `-1`, and obvious loop increments; all other numbers are named constants.
+- **FAIL:** `if (status == 7)` or bare timeouts/sizes/limits in code.
+
+```text
+FAIL: if (attempts > 5)
+PASS: const MAX_LOGIN_ATTEMPTS = 5;
+      if (attempts > MAX_LOGIN_ATTEMPTS)
+```
+
+---
+
+## Strings
+
+- **PASS:** user-facing or repeated string literals (≥ 2 occurrences) are named constants or i18n keys.
+- **FAIL:** same literal duplicated in two or more places; magic role/status strings without constants/enums.
 
 ---
 
 ## Duplication
 
-- Search the codebase before creating a helper, constant, type, or component.
-- Never create duplicate utilities with slightly different names (`formatDate` / `dateFormat` / `fmtDate`).
-- Three-strike rule: extract shared logic on the third real duplicate, not the first speculative one.
-- Copy-paste across feature modules is acceptable temporarily if extraction would create a wrong abstraction; add a comment with ticket to consolidate.
+| Occurrences of same logic | Verdict |
+|---------------------------|---------|
+| 1 | PASS (no extract required) |
+| 2 | PASS if extraction would create a wrong abstraction; otherwise prefer extract |
+| **3+** | **FAIL** until extracted to one shared function/module |
+
+**FAIL:** creating a second utility that duplicates an existing one (search the repo first).
 
 ---
 
-## Types & Contracts
+## Exceptions
 
-- Prefer static types / schemas at boundaries (TypeScript types, Pydantic, JSON Schema, OpenAPI).
-- Do not use `any` / untyped maps for domain objects without justification and a tracking comment.
-- Validate untrusted input with a schema library; do not trust client types.
-- Keep DTOs and domain models separate when fields or validation differ.
+Every `catch` / equivalent error branch must do **at least one** of:
 
----
+1. Recover
+2. Retry (with policy)
+3. Translate to a domain/application error
+4. Rethrow (optionally wrapping with context)
 
-## Concurrency
-
-- Document thread-safety assumptions on shared services.
-- Avoid locking in request handlers for long I/O; use DB transactions or queues.
-- For async workers: make handlers idempotent.
-- Never assume request-local data is safe on a singleton without clearing per request.
+| Verdict | Behavior |
+|---------|----------|
+| PASS | One of the four above |
+| FAIL | Empty catch, catch-and-ignore, or catch that only logs and continues when the operation actually failed |
 
 ---
 
-## I/O & Timeouts
+## Logging
 
-- Every external request (HTTP, DB, Redis, gRPC, SMTP) requires an explicit timeout.
-- Default “infinite” timeouts are forbidden in production config.
-- Retry only idempotent operations, with exponential backoff and jitter, and a max attempt count.
-- Cancel work when the caller cancels (propagate abort signals / context).
-
-**Why:** Hung sockets exhaust thread/connection pools and take down the service.
-
----
-
-## Logging in Code
-
-- Use structured logging APIs, not string-concatenated ad-hoc prints in production paths.
-- Log at boundaries and on failures; do not log every line of happy-path business logic at `info`.
-- Never log secrets, tokens, passwords, full card numbers, or raw PII beyond policy — see `logging.md` and `security.md`.
+| Rule | Pass | Fail |
+|------|------|------|
+| No print debugging | Uses project logger | `print` / `console.log` / `printf` left in production paths |
+| Structured logging | Key-value / JSON fields | Unstructured string soup for new logs |
+| No secrets | Redacted | Logs passwords, tokens, API keys, secrets |
 
 ---
 
-## Dependencies in Code
+## Dependencies & Imports
 
-- Do not add a new third-party library for a one-liner solvable with stdlib or existing deps.
-- Pin versions per `dependencies.md`.
-- Import only what you use; remove unused imports in the same PR.
+- **PASS:** no unused imports; no unused packages added.
+- **FAIL:** unused imports in the diff; new external library when the standard library or existing dependency already covers it (justify in PR if added).
 
 ---
 
-## Formatting & Style
+## Error Messages
 
-- Use the project formatter (Prettier, Black, gofmt, rustfmt, etc.) — do not hand-format against the tool.
-- Match existing import order, quote style, and naming in the file you edit.
-- Minimal diffs: do not reformat unrelated regions.
-- Do not mix drive-by refactors with feature work unless required for the change.
+- **PASS:** includes what failed + relevant ids/context (`User 123 not found while generating invoice`).
+- **FAIL:** generic messages only (`Error occurred.`, `Something went wrong.`, `Failed.`).
+
+---
+
+## Formatting
+
+- **PASS:** project formatter applied; no formatter violations in CI.
+- **FAIL:** manual column-alignment wars; trailing whitespace; formatter not run.
+- One blank line between logical sections; do not reformat unrelated code.
 
 ---
 
 ## Dead Code
 
-- Remove unreachable code, unused exports, and feature flags that are permanently on/off after cleanup window.
-- Do not leave `if (false)` blocks.
-- Agents must not delete code they do not understand — investigate first, then remove with explanation.
+**FAIL** if the diff introduces or leaves:
+
+- Commented-out code blocks
+- Unused methods
+- Unused variables
+- Unused imports
+
+**PASS:** dead code deleted (git retains history).
 
 ---
 
-## Testing Expectation (Code Side)
+## TODOs
 
-- New business logic ships with tests at the appropriate level (see `testing.md`).
-- Bug fixes include a regression test that fails before the fix.
-- Do not commit `only` / `skip` / `focus` tests.
+Every `TODO` / `FIXME` must include **all three**:
+
+1. Owner
+2. Reason
+3. Tracking issue
+
+```text
+PASS: TODO(hassan): Replace polling with WebSockets. Issue #124
+FAIL: TODO: fix later
+FAIL: TODO: improve this
+```
 
 ---
 
-## Self-Review Checklist (Author)
+## AI Rules (Hard Fail)
 
-- [ ] Functions stay within size limits or are intentionally documented exceptions
-- [ ] No swallowed errors; no floating promises
-- [ ] No secrets in code or logs
-- [ ] External I/O has timeouts
-- [ ] No duplicate utilities introduced
-- [ ] Diff is minimal and on-style
-- [ ] Tests updated
-- [ ] No commented-out code blocks
+The AI / author must **never**:
+
+- Invent APIs
+- Invent classes as if they already exist
+- Invent environment variables
+- Invent database tables or columns
+
+**PASS:** referenced symbols exist in the repo (or are added in the same change with migrations/specs).
+**FAIL:** references to unverified APIs, files, tables, or env vars.
+
+Always search/verify before using.
+
+---
+
+## Self-Review Gate (All Must Pass)
+
+Before finishing, mark each item PASS/FAIL:
+
+- [ ] Functions ≤ 30 lines (or documented exception)
+- [ ] Meaningful function and variable names
+- [ ] No 3× duplicate logic left unextracted
+- [ ] No dead code
+- [ ] No unused imports
+- [ ] Exceptions handled (no swallow)
+- [ ] Input validation present at boundaries touched
+- [ ] Logging appropriate; no secrets
+- [ ] Tests updated for behavior changes
+- [ ] Docs/OpenAPI/migrations updated when contracts change
+- [ ] No invented APIs/tables/env vars
+
+**Merge rule:** any FAIL without an explicit PR exception ⇒ not done.
